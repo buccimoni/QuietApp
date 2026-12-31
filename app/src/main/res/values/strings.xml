@@ -1,0 +1,122 @@
+<resources>
+    <string name="app_name">QuietApp</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">ホーム</string>
+    <string name="nav_apps">アプリ</string>
+    <string name="nav_settings">履歴・設定</string>
+
+    <!-- Notification Channel & Service -->
+    <string name="notification_channel_name">自動DND監視</string>
+    <string name="notification_channel_description">対象アプリ起動中のサイレントモード自動切替の動作状態を表示します</string>
+    <string name="notification_title_monitoring">QuietApp 監視中</string>
+    <string name="notification_title_dnd_active">サイレントモード適用中</string>
+    <string name="notification_title_paused">QuietApp 一時停止中</string>
+    <string name="notification_text_waiting">%1$d個のアプリを監視しています</string>
+    <string name="notification_text_active_app">%1$s を起動中（%2$s）</string>
+    <string name="notification_text_no_rules">対象アプリを選択してください</string>
+    <string name="notification_text_permission_missing">必要なアクセス権限を設定してください</string>
+    <string name="notification_action_pause">一時停止</string>
+    <string name="notification_action_resume">再開</string>
+    <string name="notification_action_stop">停止</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="qs_tile_label">QuietApp</string>
+    <string name="qs_tile_active">監視中</string>
+    <string name="qs_tile_dnd_on">DND中</string>
+    <string name="qs_tile_inactive">停止中</string>
+
+    <!-- Home Dashboard -->
+    <string name="status_dnd_active">DND適用中</string>
+    <string name="status_monitoring">監視中</string>
+    <string name="status_paused">一時停止中</string>
+    <string name="status_permission_needed">権限の設定が必要</string>
+    <string name="hero_subtitle_active">%1$s の利用中は通知を抑制しています</string>
+    <string name="hero_subtitle_monitoring">対象アプリを起動すると自動で切り替えます</string>
+    <string name="hero_subtitle_paused">スイッチをONにして自動監視を開始します</string>
+    <string name="hero_subtitle_permission">動作に必要な権限を許可してください</string>
+    <string name="hero_subtitle_no_rules">下のボタンから対象アプリを追加してください</string>
+    <string name="master_switch_label">自動DND監視</string>
+    <string name="current_app_label">現在の前面アプリ</string>
+    <string name="system_dnd_label">端末DND状態</string>
+    <string name="stat_enabled_apps">対象アプリ</string>
+    <string name="stat_today_switches">本日の切替</string>
+    <string name="stat_default_mode">既定モード</string>
+
+    <!-- Permissions -->
+    <string name="permission_section_title">必要な権限のセットアップ</string>
+    <string name="permission_dnd_title">サイレントモードへのアクセス</string>
+    <string name="permission_dnd_desc">対象アプリの起動・終了に合わせてDNDを自動で切り替えるために使用します</string>
+    <string name="permission_notification_title">通知の表示（任意・推奨）</string>
+    <string name="permission_notification_desc">バックグラウンド監視の状態表示と通知からの一時停止に使用します</string>
+    <string name="permission_granted">許可済み</string>
+    <string name="permission_open_settings">設定を開く</string>
+    <string name="permission_allow">許可する</string>
+    <string name="permission_all_ready">すべての必須権限が許可されています</string>
+
+    <!-- Target Apps Preview & Apps Screen -->
+    <string name="selected_apps_title">有効な対象アプリ</string>
+    <string name="choose_apps_button">アプリを選ぶ</string>
+    <string name="manage_all_apps">すべて管理</string>
+    <string name="no_apps_selected_title">対象アプリがまだありません</string>
+    <string name="no_apps_selected_desc">動画視聴、読書、ゲーム、会議アプリなどを追加して集中時間を守りましょう。</string>
+    <string name="search_apps_hint">アプリ名・パッケージ名で検索</string>
+    <string name="filter_all">すべて</string>
+    <string name="filter_enabled">ONのみ</string>
+    <string name="filter_custom">個別設定</string>
+    <string name="show_system_apps">システムアプリも表示</string>
+    <string name="apps_count_format">%1$d件表示（有効 %2$d件）</string>
+    <string name="no_search_results">条件に一致するアプリが見つかりません</string>
+    <string name="rule_mode_global">全体設定</string>
+    <string name="rule_sheet_title">アプリ別DNDルール</string>
+    <string name="rule_sheet_enable_label">起動時にDNDを自動ON</string>
+    <string name="rule_sheet_mode_label">適用するDNDモード</string>
+    <string name="rule_sheet_note_label">メモ（任意）</string>
+    <string name="rule_sheet_note_hint">例: 会議中・動画視聴時など</string>
+    <string name="rule_sheet_save">保存</string>
+    <string name="rule_sheet_reset">個別設定をクリア</string>
+
+    <!-- DND Modes -->
+    <string name="dnd_mode_priority">優先通知のみ</string>
+    <string name="dnd_mode_priority_desc">お気に入りの連絡先やアラームなど重要な通知のみ許可</string>
+    <string name="dnd_mode_alarms">アラームのみ</string>
+    <string name="dnd_mode_alarms_desc">アラーム音以外すべての通知音・バイブを停止</string>
+    <string name="dnd_mode_none">完全サイレント</string>
+    <string name="dnd_mode_none_desc">アラームを含むすべての割り込みを完全に停止</string>
+    <string name="dnd_system_off">OFF（通常）</string>
+    <string name="dnd_system_priority">優先通知のみ</string>
+    <string name="dnd_system_alarms">アラームのみ</string>
+    <string name="dnd_system_none">完全サイレント</string>
+    <string name="dnd_system_unknown">不明</string>
+
+    <!-- History & Settings -->
+    <string name="recent_activity_title">最近の切替履歴</string>
+    <string name="view_all_history">すべて見る</string>
+    <string name="no_activity_yet">まだ切替履歴がありません</string>
+    <string name="settings_general_title">全体DND設定</string>
+    <string name="settings_default_mode">既定のDNDモード</string>
+    <string name="settings_exit_delay">アプリ終了後の解除猶予</string>
+    <string name="settings_exit_delay_desc">通知シェード表示や一時的なアプリ切替による誤解除を防ぎます</string>
+    <string name="settings_restore_previous">以前の状態に戻す</string>
+    <string name="settings_restore_previous_desc">QuietAppが自動でONにした場合のみ、終了時に元のDND状態へ復元します</string>
+    <string name="settings_ignore_system_ui">システムUI・キーボードを無視</string>
+    <string name="settings_ignore_system_ui_desc">音量調整や通知シェード、入力中に誤ってDNDが解除されるのを防ぎます</string>
+    <string name="settings_battery_title">バッテリー最適化を「制限なし」（必須）</string>
+    <string name="settings_battery_desc">省電力機能で自動ON/OFFや自動解除が止まらないよう、QuietAppを「制限なし」に設定してください</string>
+    <string name="settings_battery_action">最適化設定を開く</string>
+    <string name="permission_battery_title">バッテリー最適化を「制限なし」</string>
+    <string name="permission_battery_desc">アプリを切り替えた後の自動DND解除を確実に動作させるため、省電力設定でQuietAppを「制限なし」にしてください</string>
+    <string name="settings_permissions_title">アクセス権限</string>
+    <string name="settings_history_title">切替履歴</string>
+    <string name="settings_clear_history">履歴を消去</string>
+    <string name="dialog_clear_history_title">切替履歴を消去しますか？</string>
+    <string name="dialog_clear_history_desc">記録されているすべての自動切替ログが端末から削除されます。</string>
+    <string name="dialog_confirm">消去する</string>
+    <string name="dialog_cancel">キャンセル</string>
+    <string name="permission_usage_title">使用状況へのアクセス</string>
+    <string name="permission_usage_desc">前面で起動中のアプリを判定し、対象アプリの切替に合わせてDNDを自動で切り替えます</string>
+    <string name="settings_about_title">プライバシーと動作方式</string>
+    <string name="settings_about_desc">QuietAppはAndroid標準のUsageStatsManagerとAutomaticZenRule/NotificationManagerを使用して端末内だけで完結します。外部通信や画面内容の取得は一切行いません。</string>
+    <string name="delay_seconds_format">%1$d秒</string>
+    <string name="delay_instant">すぐ解除</string>
+</resources>

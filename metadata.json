@@ -1,0 +1,6 @@
+{
+  "name": "QuietApp",
+  "description": "特定のアプリが起動している間だけ自動的にサイレントモード（DND）へ切り替えるAndroidユーティリティアプリ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
