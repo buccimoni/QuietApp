@@ -38,6 +38,9 @@ class ZenRuleManager(private val context: Context) {
     @Volatile
     private var isRuleActiveInMemory: Boolean = false
 
+    @Volatile
+    private var lastAppliedMode: DndMode? = null
+
     fun activate(mode: DndMode): Boolean {
         val nm = notificationManager ?: return false
         if (!PermissionHelper.hasDndPolicyAccess(context)) return false
@@ -98,6 +101,16 @@ class ZenRuleManager(private val context: Context) {
 
     fun isRuleCurrentlyActive(): Boolean = isRuleActiveInMemory
 
+    fun isOwnRuleActiveInSystem(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return false
+        val nm = notificationManager ?: return false
+        val id = findOwnRuleId(nm) ?: return false
+        val rule = runCatching { nm.getAutomaticZenRule(id) }.getOrNull() ?: return false
+        return rule.isEnabled &&
+            runCatching { nm.getAutomaticZenRuleState(id) == Condition.STATE_TRUE }
+                .getOrDefault(false)
+    }
+
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     private fun activateZenRuleApi35(nm: NotificationManager, mode: DndMode): Boolean {
         val existingId = findOwnRuleId(nm)
@@ -111,11 +124,14 @@ class ZenRuleManager(private val context: Context) {
             if (existingRule != null && !existingRule.isEnabled) {
                 return false
             }
-            nm.updateAutomaticZenRule(existingId, rule)
+            if (lastAppliedMode != mode) {
+                nm.updateAutomaticZenRule(existingId, rule)
+            }
             existingId
         } ?: return false
 
         cachedRuleId = ruleId
+        lastAppliedMode = mode
         val condition = Condition(
             conditionUri,
             context.getString(mode.labelRes),

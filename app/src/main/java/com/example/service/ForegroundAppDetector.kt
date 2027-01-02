@@ -30,9 +30,9 @@ class ForegroundAppDetector(context: Context) {
     private var hasScannedOnce: Boolean = false
 
     // Tracks currently resumed and recently paused activity classes per package to avoid
-    // false clears on intra-app transitions while still clearing on real exits or alias mismatches.
+    // false clears during rapid intra-app transitions (e.g., full-screen ad overlays closing).
     private val activeClassesByPkg = HashMap<String, MutableSet<String>>()
-    private val pausedClassesByPkg = HashMap<String, MutableSet<String>>()
+    private val pausedClassesByPkg = HashMap<String, HashMap<String, Long>>()
 
     // Bounded deduplication for overlapping query windows (event key -> timestamp)
     private val processedEventIds = LinkedHashMap<String, Long>()
@@ -47,6 +47,10 @@ class ForegroundAppDetector(context: Context) {
         "com.android.volume",
         "android"
     )
+
+    fun isScreenOffOrLocked(): Boolean {
+        return powerManager?.isInteractive == false || keyguardManager?.isKeyguardLocked == true
+    }
 
     /**
      * Tracks the active foreground app using `UsageEvents` with a generous overlap window
@@ -91,24 +95,15 @@ class ForegroundAppDetector(context: Context) {
             }
         }
 
-        // Chronological replay with deterministic same-millisecond tie-breaking:
-        // - For two different packages at the same ms: background(0) before resumed(1) so incoming wins.
-        // - For the same package at the same ms: resumed(0) before background(1) so closing/trampoline clears cleanly.
+        // Chronological replay: at the exact same millisecond, always process PAUSED/STOPPED (0)
+        // before RESUMED (1) for both cross-package and intra-package transitions (e.g., an ad
+        // Activity closing and the game's MainActivity resuming in the same ms) so the returning
+        // Activity is never wiped out by the closing Activity.
         if (batch.size > 1) {
-            batch.sortWith { a, b ->
-                val timeCmp = a.timeStamp.compareTo(b.timeStamp)
-                if (timeCmp != 0) {
-                    timeCmp
-                } else if (a.packageName == b.packageName) {
-                    val aOrder = if (isResumedEvent(a.eventType)) 0 else 1
-                    val bOrder = if (isResumedEvent(b.eventType)) 0 else 1
-                    aOrder.compareTo(bOrder)
-                } else {
-                    val aOrder = if (isResumedEvent(a.eventType)) 1 else 0
-                    val bOrder = if (isResumedEvent(b.eventType)) 1 else 0
-                    aOrder.compareTo(bOrder)
-                }
-            }
+            batch.sortWith(
+                compareBy<SimpleEvent> { it.timeStamp }
+                    .thenBy { if (isResumedEvent(it.eventType)) 1 else 0 }
+            )
         }
 
         for (ev in batch) {
@@ -132,17 +127,19 @@ class ForegroundAppDetector(context: Context) {
 
                 isBackgroundEvent(ev.eventType) -> {
                     val pkgClasses = activeClassesByPkg[ev.packageName]
-                    val wasTrackedClass = ev.className.isNotEmpty() && pkgClasses?.remove(ev.className) == true
-                    if (pkgClasses != null && pkgClasses.isEmpty()) {
-                        activeClassesByPkg.remove(ev.packageName)
-                    }
-                    val wasAlreadyPaused = ev.className.isNotEmpty() &&
-                        pausedClassesByPkg[ev.packageName]?.contains(ev.className) == true
                     if (ev.className.isNotEmpty()) {
+                        pkgClasses?.remove(ev.className)
+                        if (pkgClasses != null && pkgClasses.isEmpty()) {
+                            activeClassesByPkg.remove(ev.packageName)
+                        }
                         if (isStoppedEvent(ev.eventType)) {
                             pausedClassesByPkg[ev.packageName]?.remove(ev.className)
+                            if (pausedClassesByPkg[ev.packageName]?.isEmpty() == true) {
+                                pausedClassesByPkg.remove(ev.packageName)
+                            }
                         } else {
-                            pausedClassesByPkg.getOrPut(ev.packageName) { HashSet() }.add(ev.className)
+                            pausedClassesByPkg
+                                .getOrPut(ev.packageName) { HashMap() }[ev.className] = ev.timeStamp
                         }
                     }
 
@@ -152,17 +149,13 @@ class ForegroundAppDetector(context: Context) {
                                 currentResumedClass.isEmpty() ||
                                 ev.className.isEmpty()
                         val hasNoOtherActiveInPkg = activeClassesByPkg[ev.packageName].isNullOrEmpty()
-                        val isStoppedAliasMismatch =
-                            isStoppedEvent(ev.eventType) &&
-                                !wasTrackedClass &&
-                                !wasAlreadyPaused &&
-                                ev.timeStamp > currentResumedTs + ALIAS_STOP_GRACE_MS
 
-                        if (matchesCurrentClass || hasNoOtherActiveInPkg || isStoppedAliasMismatch) {
+                        // Do NOT wipe pausedClassesByPkg here — a delayed STOPPED event from an
+                        // earlier ad Activity must never clear the game's resumed MainActivity.
+                        if (matchesCurrentClass || hasNoOtherActiveInPkg) {
                             currentResumedPkg = ""
                             currentResumedClass = ""
                             activeClassesByPkg.remove(ev.packageName)
-                            pausedClassesByPkg.remove(ev.packageName)
                             lastClearTs = maxOf(lastClearTs, ev.timeStamp)
                         }
                     }
@@ -171,10 +164,11 @@ class ForegroundAppDetector(context: Context) {
         }
 
         pruneProcessedIds(now)
+        prunePausedClasses(now)
 
         // Real-time screen/lock check (does NOT wipe currentResumedPkg so unlocking
         // straight back into a monitored app immediately restores DND).
-        if (powerManager?.isInteractive == false || keyguardManager?.isKeyguardLocked == true) {
+        if (isScreenOffOrLocked()) {
             return ""
         }
 
@@ -244,6 +238,23 @@ class ForegroundAppDetector(context: Context) {
         }
     }
 
+    private fun prunePausedClasses(now: Long) {
+        val cutoff = now - DEDUP_RETENTION_MS
+        val pkgIterator = pausedClassesByPkg.entries.iterator()
+        while (pkgIterator.hasNext()) {
+            val classes = pkgIterator.next().value
+            val clsIterator = classes.entries.iterator()
+            while (clsIterator.hasNext()) {
+                if (clsIterator.next().value < cutoff) {
+                    clsIterator.remove()
+                }
+            }
+            if (classes.isEmpty()) {
+                pkgIterator.remove()
+            }
+        }
+    }
+
     private fun shouldIgnore(packageName: String): Boolean {
         if (packageName in transientSystemPackages) return true
         return packageName.contains("inputmethod", ignoreCase = true) ||
@@ -267,6 +278,5 @@ class ForegroundAppDetector(context: Context) {
         private const val EVENT_OVERLAP_MS = 30_000L
         private const val DEDUP_RETENTION_MS = 120_000L
         private const val CLOCK_SKEW_BUFFER_MS = 5_000L
-        private const val ALIAS_STOP_GRACE_MS = 500L
     }
 }

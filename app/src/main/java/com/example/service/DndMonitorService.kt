@@ -14,6 +14,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.service.quicksettings.TileService
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -49,6 +50,8 @@ class DndMonitorService : Service() {
     private lateinit var zenRuleManager: ZenRuleManager
     private var isScreenInteractive: Boolean = true
     private var deactivateDeadlineMillis: Long = 0L
+    private var lastDeactivatedAtMs: Long = 0L
+    private var lastSkippedManualPkg: String = ""
     private var lastNotificationContent: String = ""
     private var lastTileStateKey: String = ""
 
@@ -240,13 +243,29 @@ class DndMonitorService : Service() {
                     }
                 } else {
                     val secondsLeft = if (preferences.isDndActivatedByApp || zenRuleManager.isRuleCurrentlyActive()) {
-                        val delayMs = preferences.exitDelaySeconds * 1000L
-                        if (delayMs <= 0L) {
+                        val userDelayMs = preferences.exitDelaySeconds * 1000L
+                        val isScreenOffOrLocked = detector.isScreenOffOrLocked()
+                        val effectiveDelayMs = when {
+                            isScreenOffOrLocked -> 0L
+                            // When foreground briefly drops to "" during rapid ad/Activity switches,
+                            // wait a short grace beat before turning DND off so returning games stay quiet.
+                            fgPkg.isBlank() -> maxOf(userDelayMs, TRANSIENT_EMPTY_GRACE_MS)
+                            else -> userDelayMs
+                        }
+                        if (effectiveDelayMs <= 0L) {
+                            deactivateDeadlineMillis = 0L
                             restoreDndIfOwned(reason = fgLabel.ifBlank { "バックグラウンド" })
                             0
                         } else {
                             if (deactivateDeadlineMillis == 0L) {
-                                deactivateDeadlineMillis = now + delayMs
+                                deactivateDeadlineMillis = now + effectiveDelayMs
+                            } else if (fgPkg.isNotBlank()) {
+                                // A confirmed switch to another app (e.g., Launcher/Chrome) should not
+                                // wait longer than the user's configured exit delay.
+                                val maxAllowedDeadline = now + userDelayMs
+                                if (deactivateDeadlineMillis > maxAllowedDeadline) {
+                                    deactivateDeadlineMillis = maxAllowedDeadline
+                                }
                             }
                             val remaining = deactivateDeadlineMillis - now
                             if (remaining <= 0L) {
@@ -258,6 +277,7 @@ class DndMonitorService : Service() {
                             }
                         }
                     } else {
+                        lastSkippedManualPkg = ""
                         deactivateDeadlineMillis = 0L
                         0
                     }
@@ -326,19 +346,28 @@ class DndMonitorService : Service() {
             return
         }
 
-        // User already manually enabled DND before launching the target app
-        if (currentFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+        // User already manually enabled DND before launching the target app.
+        // Guard against rapid ad transitions where our own AutomaticZenRule is still turning off.
+        val isOwnRuleTransitioning = zenRuleManager.isOwnRuleActiveInSystem() ||
+            (lastDeactivatedAtMs > 0L &&
+                SystemClock.elapsedRealtime() - lastDeactivatedAtMs < OWN_RULE_TRANSITION_GRACE_MS)
+        if (!isOwnRuleTransitioning &&
+            currentFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
             currentFilter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
         ) {
-            repo.logEvent(
-                packageName = rule.packageName,
-                appLabel = rule.appLabel,
-                eventType = DndEventType.SKIPPED_MANUAL,
-                dndMode = targetMode,
-                detail = "手動DND中のため維持"
-            )
+            if (lastSkippedManualPkg != rule.packageName) {
+                lastSkippedManualPkg = rule.packageName
+                repo.logEvent(
+                    packageName = rule.packageName,
+                    appLabel = rule.appLabel,
+                    eventType = DndEventType.SKIPPED_MANUAL,
+                    dndMode = targetMode,
+                    detail = "手動DND中のため維持"
+                )
+            }
             return
         }
+        lastSkippedManualPkg = ""
 
         val applied = zenRuleManager.activate(targetMode)
         if (applied) {
@@ -379,6 +408,8 @@ class DndMonitorService : Service() {
             restorePreviousFilter = snapshot.restorePreviousFilter,
             previousFilter = snapshot.previousInterruptionFilter
         )
+        lastDeactivatedAtMs = SystemClock.elapsedRealtime()
+        lastSkippedManualPkg = ""
         preferences = preferences.copy(
             isDndActivatedByApp = false,
             activeDndPackage = ""
@@ -501,6 +532,8 @@ class DndMonitorService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val POLL_INTERVAL_MS = 500L
         private const val SCREEN_OFF_POLL_MS = 4_000L
+        private const val TRANSIENT_EMPTY_GRACE_MS = 1_500L
+        private const val OWN_RULE_TRANSITION_GRACE_MS = 2_500L
 
         const val ACTION_START = "com.example.action.START_MONITOR"
         const val ACTION_PAUSE = "com.example.action.PAUSE_MONITOR"
