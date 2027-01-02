@@ -91,4 +91,4 @@ app/src/main/java/com/example/
 
 - アプリ名: **QuietApp**
 - パッケージ名（`applicationId`）: `com.aistudio.quietapp.kvrzmp`
-- 現在のバージョン: `10.0`（`versionCode: 10`）
+- 現在のバージョン: `0.0.3`（`versionCode: 11`）
